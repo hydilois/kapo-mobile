@@ -107,7 +107,7 @@ function ReservationContent() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ title: "Réservation" }} />
-        <Text style={styles.muted}>{loading ? "Chargement…" : "Logement introuvable."}</Text>
+        <Text style={styles.muted}>{loading ? "Chargement…" : "Ce logement est introuvable ou n'est plus disponible."}</Text>
       </View>
     );
   }

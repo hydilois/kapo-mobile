@@ -1,14 +1,25 @@
 // Édition du profil utilisateur (côté client). Le doc `users/{uid}` est
 // modifiable par son propriétaire (cf. firestore.rules).
 
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase/client";
 import { COLLECTIONS } from "@/lib/constants";
 
 // Met à jour les informations du profil + synchronise le displayName Auth.
+// Un numéro de téléphone modifié n'est plus vérifié : phoneVerified repasse à
+// false dans la même écriture, ce que les règles exigent (SEC-10). Il faudra
+// revalider le nouveau numéro par SMS.
 export async function updateUserProfile(uid, data) {
   if (!db) throw new Error("Firebase n'est pas configuré (voir CLAUDE.md).");
-  await updateDoc(doc(db, COLLECTIONS.USERS, uid), { ...data, updatedAt: serverTimestamp() });
+  const ref = doc(db, COLLECTIONS.USERS, uid);
+  const patch = { ...data, updatedAt: serverTimestamp() };
+  if (data.phoneNumber !== undefined) {
+    const snap = await getDoc(ref);
+    if (snap.exists() && (snap.data().phoneNumber || "") !== data.phoneNumber) {
+      patch.phoneVerified = false;
+    }
+  }
+  await updateDoc(ref, patch);
 
   const name = [data.firstName, data.lastName].filter(Boolean).join(" ").trim();
   if (name && auth?.currentUser) {

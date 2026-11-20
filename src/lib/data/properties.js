@@ -35,10 +35,16 @@ export async function getFeaturedProperties({ max = 8 } = {}) {
   return getPublishedProperties({ max });
 }
 
+// Les règles ne laissent lire un brouillon ou une annonce masquée qu'à son hôte
+// et aux admins (SEC-15) : pour tout autre lecteur, le refus vaut « introuvable ».
 export async function getPropertyById(id) {
-  const ref = doc(db, COLLECTIONS.PROPERTIES, id);
-  const snap = await getDoc(ref);
-  return snap.exists() ? mapDoc(snap) : null;
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.PROPERTIES, id));
+    return snap.exists() ? mapDoc(snap) : null;
+  } catch (e) {
+    if (e?.code === "permission-denied") return null;
+    throw e;
+  }
 }
 
 export async function getPropertiesByCategory(categoryId, { max = 24 } = {}) {

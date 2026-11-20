@@ -65,7 +65,7 @@ export default function PropertyDetailScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ title: "Logement" }} />
-        <Text style={styles.empty}>Logement introuvable.</Text>
+        <Text style={styles.empty}>Ce logement est introuvable ou n'est plus disponible.</Text>
       </View>
     );
   }

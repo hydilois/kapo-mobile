@@ -82,8 +82,10 @@ export function AuthProvider({ children }) {
   async function register({ email, password, firstName, lastName, phoneNumber }) {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: `${firstName} ${lastName}`.trim() });
+    // E-mail repris du compte Auth (et non du formulaire) : les règles exigent
+    // qu'il soit identique à celui du jeton (SEC-10).
     await setDoc(doc(db, COLLECTIONS.USERS, cred.user.uid), {
-      email,
+      email: cred.user.email || "",
       firstName: firstName || "",
       lastName: lastName || "",
       phoneNumber: phoneNumber || "",

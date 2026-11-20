@@ -136,7 +136,7 @@ export async function sendVerificationEmail() {
   return handle(res); // { sent, simulated } | { alreadyVerified }
 }
 
-// --- Alerte admin lors d'un signalement d'annonce ---
+// --- Signalement d'annonce : le serveur l'enregistre et alerte les admins ---
 export async function notifyAdminReport({ propertyId, propertyTitle, reason, details }) {
   const res = await fetch(url("/api/reports"), {
     method: "POST",

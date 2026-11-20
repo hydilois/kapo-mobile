@@ -24,6 +24,21 @@ async function uriToBlob(uri) {
   return blob;
 }
 
+// Formats acceptés, alignés sur storage.rules (SEC-19) : le SVG est exclu.
+// Le type vient du blob ; s'il est absent ou générique, on le déduit de
+// l'extension. Tout autre format est refusé avant l'envoi, avec un message clair.
+const IMAGE_TYPE = /^image\/(jpeg|png|webp|avif|gif|heic|heif)$/;
+const TYPE_BY_EXT = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  avif: "image/avif", gif: "image/gif", heic: "image/heic", heif: "image/heif",
+};
+function imageContentType(blob, ext) {
+  if (IMAGE_TYPE.test(blob.type || "")) return blob.type;
+  const byExt = TYPE_BY_EXT[ext];
+  if (byExt) return byExt;
+  throw new Error("Format non accepté : JPEG, PNG, WebP, AVIF, GIF ou HEIC.");
+}
+
 function stamp() {
   return Date.now().toString(36);
 }
@@ -35,7 +50,7 @@ export async function uploadUserAvatar(uid, uri) {
   const ext = (uri.split(".").pop() || "jpg").toLowerCase().slice(0, 4);
   const path = `users/${uid}/${stamp()}-avatar.${ext}`;
   const objectRef = ref(storage, path);
-  await uploadBytes(objectRef, blob, { contentType: blob.type || "image/jpeg" });
+  await uploadBytes(objectRef, blob, { contentType: imageContentType(blob, ext) });
   const url = await getDownloadURL(objectRef);
   return { url, path };
 }
@@ -47,7 +62,7 @@ export async function uploadPropertyImage(uid, uri) {
   const ext = (uri.split(".").pop() || "jpg").toLowerCase().slice(0, 4);
   const path = `properties/${uid}/${stamp()}-${Math.round(Math.random() * 1e6)}.${ext}`;
   const objectRef = ref(storage, path);
-  await uploadBytes(objectRef, blob, { contentType: blob.type || "image/jpeg" });
+  await uploadBytes(objectRef, blob, { contentType: imageContentType(blob, ext) });
   const url = await getDownloadURL(objectRef);
   return { url, path };
 }
