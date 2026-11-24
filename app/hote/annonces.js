@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { View, Text, FlatList, Pressable, Alert, StyleSheet } from "react-native";
-import { Image } from "expo-image";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { useRouter, useFocusEffect } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import {
@@ -10,8 +10,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useFetch } from "@/hooks/useFetch";
 import { formatPrice } from "@/lib/utils";
 import { colors, fonts, radius } from "@/theme";
-
-const FALLBACK = require("../../assets/brand/logo-icon.png");
 
 export default function HostListings() {
   const router = useRouter();
@@ -92,11 +90,7 @@ export default function HostListings() {
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Pressable style={styles.cardTop} onPress={() => router.push(`/hote/annonce/${item.id}`)}>
-              <Image
-                source={item.image ? { uri: item.image } : FALLBACK}
-                style={styles.image}
-                contentFit={item.image ? "cover" : "contain"}
-              />
+              <RemoteImage source={item.image ? { uri: item.image } : null} style={styles.image} />
               <View style={styles.cardBody}>
                 <View style={styles.titleRow}>
                   <Text style={styles.title} numberOfLines={1}>{item.title}</Text>

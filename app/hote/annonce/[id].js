@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   View, Text, ScrollView, Pressable, TextInput, ActivityIndicator, Alert, StyleSheet,
 } from "react-native";
-import { Image } from "expo-image";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import Feather from "@expo/vector-icons/Feather";
@@ -118,11 +118,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
         setPhotos((p) => [...p, uploaded]);
       }
     } catch (e) {
-      setError(
-        e?.message?.includes("Storage")
-          ? "Le stockage de fichiers n'est pas activé (forfait Blaze). Ajoutez plutôt une image par URL."
-          : e?.message || "Téléversement impossible."
-      );
+      setError(`${e?.message || "Téléversement impossible."} Vous pouvez aussi ajouter une image par son URL.`);
     } finally {
       setUploading(false);
     }
@@ -312,7 +308,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
             <View style={styles.photoGrid}>
               {photos.map((p, i) => (
                 <View key={`${p.url}-${i}`} style={[styles.photoItem, i === coverIndex && styles.photoCover]}>
-                  <Image source={{ uri: p.url }} style={styles.photoImg} contentFit="cover" />
+                  <RemoteImage source={{ uri: p.url }} style={styles.photoImg} />
                   <Pressable style={styles.coverBtn} onPress={() => setCoverIndex(i)}>
                     <Feather name="star" size={11} color={i === coverIndex ? colors.secondary : colors.white} />
                     <Text style={[styles.coverText, i === coverIndex && { color: colors.secondary }]}>

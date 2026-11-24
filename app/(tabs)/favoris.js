@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
-import { Image } from "expo-image";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { useRouter, useFocusEffect } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -10,8 +10,6 @@ import { useFetch } from "@/hooks/useFetch";
 import { formatPrice } from "@/lib/utils";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { colors, fonts, radius } from "@/theme";
-
-const FALLBACK = require("../../assets/brand/logo-icon.png");
 
 export default function FavoritesScreen() {
   return (
@@ -60,11 +58,7 @@ function FavoritesContent() {
       }
       renderItem={({ item }) => (
         <Pressable style={styles.card} onPress={() => router.push(`/logement/${item.propertyId}`)}>
-          <Image
-            source={item.propertyImage ? { uri: item.propertyImage } : FALLBACK}
-            style={styles.image}
-            contentFit={item.propertyImage ? "cover" : "contain"}
-          />
+          <RemoteImage source={item.propertyImage ? { uri: item.propertyImage } : null} style={styles.image} />
           <View style={styles.body}>
             <Text style={styles.title} numberOfLines={1}>
               {item.propertyTitle || "Logement"}

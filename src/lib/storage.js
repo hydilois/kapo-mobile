@@ -1,8 +1,8 @@
 // Upload d'images vers Firebase Storage (mobile).
 // Adaptation de src/lib/storage.js du web : en React Native on reçoit une URI
 // locale (expo-image-picker) qu'on convertit en Blob avant uploadBytes.
-// ⚠️ Storage nécessite le forfait Blaze : si non activé sur le projet,
-// l'upload échoue avec un message explicite (comme sur le web).
+// Storage exige une facturation active : sans elle, l'envoi échoue avec un
+// message en français (storageErrorMessage), comme sur le web.
 import { storage } from "@/lib/firebase/client";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 
@@ -39,32 +39,60 @@ function imageContentType(blob, ext) {
   throw new Error("Format non accepté : JPEG, PNG, WebP, AVIF, GIF ou HEIC.");
 }
 
+// Envoi et URL publique. Le message brut de Firebase (anglais, nom du bucket,
+// lien de tarification) reste dans la console ; l'écran reçoit un message
+// en français.
+async function sendImage(path, blob, contentType) {
+  const objectRef = ref(storage, path);
+  try {
+    await uploadBytes(objectRef, blob, { contentType });
+    const url = await getDownloadURL(objectRef);
+    return { url, path };
+  } catch (e) {
+    console.warn("[storage] envoi échoué :", e?.code || e?.message);
+    throw new Error(storageErrorMessage(e));
+  }
+}
+
+// Même table que src/lib/storage.js du site.
+export function storageErrorMessage(err) {
+  switch (err?.code) {
+    case "storage/quota-exceeded":
+    case "storage/server-file-wrong-size":
+      return "L'envoi de photos est momentanément indisponible. Réessayez plus tard ou contactez le support Kapo.";
+    case "storage/unauthenticated":
+      return "Votre session a expiré : reconnectez-vous puis réessayez.";
+    case "storage/unauthorized":
+      return "Vous n'avez pas l'autorisation d'envoyer cette image.";
+    case "storage/canceled":
+      return "Envoi annulé.";
+    case "storage/retry-limit-exceeded":
+      return "La connexion est trop lente ou a été interrompue : réessayez.";
+    default:
+      return "L'envoi de la photo a échoué. Réessayez dans un instant.";
+  }
+}
+
 function stamp() {
   return Date.now().toString(36);
 }
 
 // Téléverse une photo de profil et retourne { url, path }.
 export async function uploadUserAvatar(uid, uri) {
-  if (!storage) throw new Error("Firebase Storage non configuré.");
+  if (!storage) throw new Error("L'envoi de photos n'est pas disponible pour le moment.");
   const blob = await uriToBlob(uri);
   const ext = (uri.split(".").pop() || "jpg").toLowerCase().slice(0, 4);
   const path = `users/${uid}/${stamp()}-avatar.${ext}`;
-  const objectRef = ref(storage, path);
-  await uploadBytes(objectRef, blob, { contentType: imageContentType(blob, ext) });
-  const url = await getDownloadURL(objectRef);
-  return { url, path };
+  return sendImage(path, blob, imageContentType(blob, ext));
 }
 
 // Téléverse une photo d'annonce et retourne { url, path }.
 export async function uploadPropertyImage(uid, uri) {
-  if (!storage) throw new Error("Firebase Storage non configuré.");
+  if (!storage) throw new Error("L'envoi de photos n'est pas disponible pour le moment.");
   const blob = await uriToBlob(uri);
   const ext = (uri.split(".").pop() || "jpg").toLowerCase().slice(0, 4);
   const path = `properties/${uid}/${stamp()}-${Math.round(Math.random() * 1e6)}.${ext}`;
-  const objectRef = ref(storage, path);
-  await uploadBytes(objectRef, blob, { contentType: imageContentType(blob, ext) });
-  const url = await getDownloadURL(objectRef);
-  return { url, path };
+  return sendImage(path, blob, imageContentType(blob, ext));
 }
 
 // Supprime un objet Storage à partir de son chemin (silencieux si absent).

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, ScrollView, Pressable, Switch, Alert, StyleSheet } from "react-native";
-import { Image } from "expo-image";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import * as ImagePicker from "expo-image-picker";
@@ -70,12 +70,7 @@ function ProfileContent() {
       if (previousPath) deleteStorageObject(previousPath);
       await refreshProfile();
     } catch (err) {
-      Alert.alert(
-        "Photo de profil",
-        err?.message?.includes("Storage")
-          ? "Le stockage de fichiers n'est pas activé sur ce projet (forfait Blaze requis)."
-          : err?.message || "L'envoi de la photo a échoué. Réessayez."
-      );
+      Alert.alert("Photo de profil", err?.message || "L'envoi de la photo a échoué. Réessayez.");
     } finally {
       setUploading(false);
     }
@@ -95,13 +90,16 @@ function ProfileContent() {
       {/* Carte identité */}
       <View style={styles.card}>
         <Pressable style={styles.avatarWrap} onPress={changeAvatar} disabled={uploading}>
-          {avatar ? (
-            <Image source={{ uri: avatar }} style={styles.avatar} contentFit="cover" />
-          ) : (
-            <View style={[styles.avatar, styles.avatarFallback]}>
-              <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-            </View>
-          )}
+          {/* Initiale aussi en repli si la photo ne charge pas. */}
+          <RemoteImage
+            source={avatar ? { uri: avatar } : null}
+            style={styles.avatar}
+            fallback={
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
+              </View>
+            }
+          />
           <View style={styles.avatarEdit}>
             <Feather name={uploading ? "loader" : "camera"} size={12} color={colors.white} />
           </View>

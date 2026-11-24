@@ -1,5 +1,5 @@
 import { View, Text, Pressable, FlatList, StyleSheet } from "react-native";
-import { Image } from "expo-image";
+import RemoteImage from "@/components/ui/RemoteImage";
 import { useRouter } from "expo-router";
 import { imgSource } from "@/lib/config";
 import { useDataSaver } from "@/context/DataSaverContext";
@@ -25,7 +25,7 @@ export default function CategoryGrid({ categories = [] }) {
             router.push({ pathname: "/(tabs)/recherche", params: { category: item.id } })
           }
         >
-          <Image
+          <RemoteImage
             source={imgSource(item.image, 384, { dataSaver })}
             style={styles.image}
             contentFit="cover"
