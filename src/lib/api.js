@@ -208,3 +208,12 @@ export async function revalidateCatalog(propertyId) {
     /* silencieux */
   }
 }
+
+// Lien signé (5 min) d'un justificatif d'hôte, vérifié par le serveur
+// (propriétaire ou admin) : pas de lien permanent getDownloadURL (parité site).
+export async function getHostDocumentLink(documentId) {
+  const res = await fetch(url(`/api/host-documents/${encodeURIComponent(documentId)}`), {
+    headers: await authHeaders(),
+  });
+  return handle(res); // { url }
+}

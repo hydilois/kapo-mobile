@@ -10,7 +10,8 @@
 import {
   collection, doc, setDoc, deleteDoc, getDocs, query, where, serverTimestamp,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { ref, uploadBytes, deleteObject } from "firebase/storage";
+import { getHostDocumentLink } from "@/lib/api";
 import * as WebBrowser from "expo-web-browser";
 import { db, storage } from "@/lib/firebase/client";
 import { COLLECTIONS } from "@/lib/constants";
@@ -167,7 +168,8 @@ export async function deletePropertyDocuments(ownerId, propertyId) {
 // Lien de consultation (URL signée par jeton Storage).
 export async function documentUrl(document) {
   assertReady();
-  return getDownloadURL(ref(storage, document.path));
+  const { url } = await getHostDocumentLink(document.id);
+  return url;
 }
 
 // Ouvre un justificatif dans le navigateur intégré (PDF ou image).
