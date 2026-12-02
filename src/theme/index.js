@@ -1,4 +1,4 @@
-export { colors } from "./colors";
+export { colors, tones } from "./colors";
 export { fonts, fontSizes } from "./typography";
 
 export const radius = {

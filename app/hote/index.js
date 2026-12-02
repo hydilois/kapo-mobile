@@ -20,10 +20,14 @@ export default function HostDashboard() {
 
   const properties = data || [];
   const published = properties.filter((p) => p.isPublished).length;
+  // Brouillons, annonces en analyse, à corriger, hors ligne ou masquées.
+  const unpublished = properties.length - published;
+  // Accord au singulier pour 0 et 1 (« 1 Publiée », pas « 1 Publiées »).
+  const plural = (n, one, many) => (loading || n > 1 ? many : one);
   const stats = [
-    { label: "Annonces", value: properties.length, icon: "home" },
-    { label: "Publiées", value: published, icon: "eye" },
-    { label: "Brouillons", value: properties.length - published, icon: "edit-3" },
+    { label: plural(properties.length, "Annonce", "Annonces"), value: properties.length, icon: "home" },
+    { label: plural(published, "Publiée", "Publiées"), value: published, icon: "eye" },
+    { label: plural(unpublished, "Non publiée", "Non publiées"), value: unpublished, icon: "edit-3" },
   ];
 
   const name = profile?.firstName || "hôte";

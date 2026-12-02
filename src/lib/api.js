@@ -193,3 +193,18 @@ export async function markConversationReadApi({ convId }) {
   });
   return handle(res); // { ok }
 }
+
+// Invalide le cache du catalogue public du site après une mise en ligne, une
+// mise hors ligne ou une suppression d'annonce (sinon ~60 s de délai).
+// Best-effort, comme sur le web : un échec n'empêche rien.
+export async function revalidateCatalog(propertyId) {
+  try {
+    await fetch(url("/api/revalidate"), {
+      method: "POST",
+      headers: await authHeaders(),
+      body: JSON.stringify({ propertyId: propertyId || null }),
+    });
+  } catch {
+    /* silencieux */
+  }
+}

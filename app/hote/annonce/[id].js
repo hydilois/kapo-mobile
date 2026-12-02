@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View, Text, ScrollView, Pressable, TextInput, ActivityIndicator, Alert, StyleSheet,
 } from "react-native";
@@ -7,7 +7,9 @@ import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import Feather from "@expo/vector-icons/Feather";
 import { getCategories, getTowns, getConforts, getRegions, getDepartments } from "@/lib/data/taxonomy";
-import { getProperty, createProperty, updateProperty } from "@/lib/data/host";
+import { getProperty, createProperty, updateProperty, newPropertyId } from "@/lib/data/host";
+import { listHostDocuments, documentsForProperty, missingRequiredDocuments } from "@/lib/data/hostDocuments";
+import { PROPERTY_STATUS, LISTING_STATES, listingState } from "@/lib/constants";
 import { uploadPropertyImage, deleteStorageObject } from "@/lib/storage";
 import { useAuth } from "@/context/AuthContext";
 import { useFetch } from "@/hooks/useFetch";
@@ -16,9 +18,11 @@ import SelectField from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import Button from "@/components/ui/Button";
 import BlockedDatesCalendar from "@/components/host/BlockedDatesCalendar";
+import PropertyDocuments from "@/components/host/PropertyDocuments";
+import Badge, { Notice } from "@/components/ui/Badge";
 import { colors, fonts, radius } from "@/theme";
 
-const STEPS = ["Infos", "Équipements", "Photos"];
+const STEPS = ["Infos", "Équipements", "Photos", "Documents"];
 const NUMERIC_DEFAULTS = {
   price: "", surface: "", rooms: "1", bedrooms: "1", bathrooms: "1", beds: "1",
   travelers: "1", reduction: "0", nbreNuitsLimite: "0",
@@ -65,7 +69,9 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
   const { user } = useAuth();
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  // Mode en cours d'enregistrement ("keep", "draft", "submit", "offline",
+  // "online") ou null.
+  const [saving, setSaving] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [photoUrl, setPhotoUrl] = useState("");
 
@@ -98,6 +104,39 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
     const idx = existing?.image ? list.indexOf(existing.image) : -1;
     return idx >= 0 ? idx : 0;
   });
+
+  // Validation avant mise en ligne (recette 02/12/2026, point 14), comme
+  // src/components/host/PropertyForm.jsx du site. L'hôte soumet ses brouillons
+  // à l'analyse de Kapo ; une annonce déjà validée (ou déjà en ligne) se met
+  // hors ligne et se remet en ligne sans nouvelle analyse.
+  const wasPublished = isEdit && Boolean(existing?.isPublished);
+  const state = isEdit ? listingState(existing) : "draft";
+  const isValidated = isEdit && existing?.status === PROPERTY_STATUS.VALIDATED;
+  const managed = isEdit && (isValidated || wasPublished) && state !== "hidden";
+  const canSubmit = !managed && (state === "draft" || state === "refused");
+
+  // Justificatifs (point 13) : rattachés à l'annonce par son id, réservé dès
+  // l'ouverture pour une nouvelle annonce (createProperty l'utilise ensuite).
+  const [docPropertyId] = useState(() => (isEdit ? propertyId : newPropertyId()));
+  const [docs, setDocs] = useState({});
+  const [docsLoading, setDocsLoading] = useState(true);
+  const [docsError, setDocsError] = useState("");
+
+  // Documents déjà fournis : ceux de l'annonce et la pièce d'identité de
+  // l'hôte, reprise d'une annonce à l'autre.
+  useEffect(() => {
+    let alive = true;
+    listHostDocuments(user.uid)
+      .then((all) => alive && setDocs(documentsForProperty(all, docPropertyId)))
+      .catch(() => alive && setDocsError("Les documents déjà fournis n'ont pas pu être chargés. Rouvrez l'annonce."))
+      .finally(() => alive && setDocsLoading(false));
+    return () => { alive = false; };
+  }, [user.uid, docPropertyId]);
+
+  function changeDocs(next) {
+    setDocs(next);
+    setDocsError("");
+  }
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const toggleConfort = (cid) =>
@@ -143,26 +182,86 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
     if (photo?.path) await deleteStorageObject(photo.path);
   }
 
-  function validateStep() {
-    if (step === 0 && (!form.title || !form.categoryId || !form.regionId || !form.departmentId || !form.townId || !form.price)) {
-      setError("Renseignez le titre, la catégorie, la région, le département, la ville et le prix.");
-      return false;
+  // Premier problème trouvé, avec son étape (HOT-04 du site). `steps` :
+  // étapes contrôlées ; `publish` : exigences de mise en ligne en plus (prix
+  // > 0, au moins une photo, titre sans « (copie) ») ; `documents` :
+  // justificatifs obligatoires présents (soumission).
+  function findError({ steps = [0, 1, 2, 3], publish = false, documents = false } = {}) {
+    if (steps.includes(0)) {
+      if (!form.title.trim() || !form.categoryId || !form.regionId || !form.departmentId || !form.townId || form.price === "") {
+        return { step: 0, message: "Renseignez le titre, la catégorie, la région, le département, la ville et le prix." };
+      }
+      const price = Number(form.price);
+      if (!Number.isFinite(price) || price < 0) return { step: 0, message: "Le prix doit être un nombre positif." };
+      if (publish && price <= 0) return { step: 0, message: "Le prix doit être supérieur à 0 pour publier." };
+      // Une annonce dupliquée garde « (copie) » dans son titre tant que l'hôte ne
+      // l'a pas renommée : brouillon possible, publication non (PUB-02).
+      if (publish && /\(copie\)\s*$/i.test(form.title)) {
+        return { step: 0, message: "Renommez l'annonce avant de la publier : son titre se termine encore par « (copie) »." };
+      }
     }
-    setError("");
-    return true;
+    if (steps.includes(1)) {
+      const r = Number(form.reduction || 0);
+      if (!Number.isFinite(r) || r < 0 || r > 100) return { step: 1, message: "La réduction doit être comprise entre 0 et 100 %." };
+    }
+    if (steps.includes(2) && publish && photos.length === 0) {
+      return { step: 2, message: "Ajoutez au moins une photo pour publier (trois ou plus recommandées)." };
+    }
+    if (steps.includes(3) && documents) {
+      if (docsLoading) return { step: 3, message: "Patientez pendant le chargement des documents déjà fournis." };
+      const missing = missingRequiredDocuments(docs);
+      if (missing.length) {
+        return {
+          step: 3,
+          message: `Pour soumettre l'annonce, fournissez : ${missing.map((d) => d.label.replace(/^(Une|Le|La|Les) /, (m) => m.toLowerCase())).join(", ")}.`,
+        };
+      }
+    }
+    return null;
+  }
+
+  function showError(found) {
+    if (!found) {
+      setError("");
+      return true;
+    }
+    setError(found.message);
+    setStep(found.step);
+    return false;
   }
 
   function next() {
-    if (validateStep()) setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    if (showError(findError({ steps: [step] }))) setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
   function prev() {
     setError("");
     setStep((s) => Math.max(s - 1, 0));
   }
 
-  async function submit(published) {
-    if (!validateStep()) return;
-    setSaving(true);
+  // mode : "keep" (état conservé), "draft" (brouillon), "submit" (soumission
+  // à l'analyse de Kapo), "offline" / "online" (annonce validée retirée ou
+  // remise en ligne par l'hôte, sans nouvelle analyse).
+  async function submit(mode) {
+    const staysOnline = mode === "online" || (mode === "keep" && wasPublished);
+    const checks = mode === "submit" ? { publish: true, documents: true } : { publish: staysOnline };
+    if (!showError(findError(checks))) return;
+    if (mode === "offline") {
+      const ok = await new Promise((resolve) => {
+        Alert.alert(
+          "Mettre l'annonce hors ligne ?",
+          isValidated
+            ? "Elle sera retirée du catalogue et ne pourra plus être réservée. Vous pourrez la remettre en ligne à tout moment depuis « Mes annonces », sans nouvelle vérification. Vos modifications seront enregistrées."
+            : "Elle sera retirée du catalogue et ne pourra plus être réservée. Pour revenir en ligne, elle devra être soumise à la validation de l'équipe Kapo. Vos modifications seront enregistrées.",
+          [
+            { text: "Annuler", style: "cancel", onPress: () => resolve(false) },
+            { text: "Mettre hors ligne", style: "destructive", onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) }
+        );
+      });
+      if (!ok) return;
+    }
+    setSaving(mode);
     setError("");
     try {
       const data = {
@@ -173,14 +272,29 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
         photoPaths: photos.map((p) => p.path).filter(Boolean),
         image: photos[coverIndex]?.url || photos[0]?.url || existing?.image || "",
       };
-      if (isEdit) await updateProperty(propertyId, data, { published });
-      else await createProperty(user.uid, data, { published });
-      router.replace("/hote/annonces");
+      if (isEdit) {
+        await updateProperty(propertyId, data, { transition: mode === "keep" ? undefined : mode });
+      } else {
+        await createProperty(user.uid, data, { submit: mode === "submit", id: docPropertyId || undefined });
+      }
+      // Message de confirmation affiché par « Mes annonces » (paramètre etat).
+      const notice = mode === "submit" ? "soumise" : !isEdit ? "brouillon" : null;
+      router.replace(notice ? `/hote/annonces?etat=${notice}` : "/hote/annonces");
     } catch (e) {
-      setError(e?.message || "Enregistrement impossible.");
-      setSaving(false);
+      // Refus des règles Firestore (HOT-10) : message lisible plutôt que le code brut.
+      setError(
+        e?.code === "permission-denied"
+          ? isEdit
+            ? "L'enregistrement a été refusé : cette annonce doit d'abord être vérifiée par l'équipe Kapo. Contactez le support en indiquant son titre, vos modifications pourront ensuite être enregistrées."
+            : "L'enregistrement a été refusé : votre compte ne peut pas créer d'annonce pour le moment. Contactez le support Kapo."
+          : e?.message || "Enregistrement impossible."
+      );
+      setSaving(null);
     }
   }
+
+  const busy = Boolean(saving) || uploading;
+  const isLast = step === STEPS.length - 1;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -197,15 +311,44 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
                 <Text style={[styles.stepNum, i <= step && { color: colors.white }]}>{i + 1}</Text>
               )}
             </View>
-            <Text style={[styles.stepLabel, i <= step && { color: colors.navy }]}>{label}</Text>
+            {/* Quatre étapes : seul le libellé de l'étape courante tient en largeur. */}
+            {i === step ? <Text style={[styles.stepLabel, { color: colors.navy }]} numberOfLines={1}>{label}</Text> : null}
             {i < STEPS.length - 1 && <View style={[styles.stepBar, i < step && { backgroundColor: colors.secondary }]} />}
           </View>
         ))}
       </View>
 
+      {/* État de la validation par Kapo, rappelé à l'hôte (point 14). */}
+      {isEdit ? (
+        <View style={styles.stateRow}>
+          <Text style={styles.muted}>État :</Text>
+          <Badge tone={LISTING_STATES[state].tone} icon>{LISTING_STATES[state].label}</Badge>
+        </View>
+      ) : null}
+      {state === "review" ? (
+        <Notice style={styles.notice}>
+          Votre annonce est en cours d'analyse par l'équipe Kapo. Vous serez prévenu dès sa mise en ligne. Vous pouvez encore la modifier.
+        </Notice>
+      ) : null}
+      {state === "refused" ? (
+        <Notice tone="warning" title="Annonce à corriger" style={styles.notice}>
+          Motif indiqué par l'équipe Kapo : {existing.reviewNote}. Corrigez l'annonce puis soumettez-la de nouveau pour validation.
+        </Notice>
+      ) : null}
+      {state === "hidden" ? (
+        <Notice tone="danger" style={styles.notice}>
+          Cette annonce a été masquée par l'équipe Kapo{existing.hiddenReason ? ` (motif : ${existing.hiddenReason})` : ""}. Vous pouvez la modifier, mais pas la remettre en ligne : contactez le support.
+        </Notice>
+      ) : null}
+      {state === "offline" ? (
+        <Notice style={styles.notice}>
+          Annonce validée, actuellement hors ligne : vous pouvez la remettre en ligne sans nouvelle vérification.
+        </Notice>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {/* Étape 0 — Infos */}
+      {/* Étape 0 : Infos */}
       {step === 0 && (
         <View style={{ gap: 12 }}>
           <TextField label="Titre de l'annonce *" value={form.title} onChangeText={(v) => set("title", v)} placeholder="Ex : Appartement moderne à Bonapriso" />
@@ -258,7 +401,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
         </View>
       )}
 
-      {/* Étape 1 — Équipements */}
+      {/* Étape 1 : Équipements */}
       {step === 1 && (
         <View style={{ gap: 16 }}>
           <View>
@@ -290,7 +433,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
         </View>
       )}
 
-      {/* Étape 2 — Photos */}
+      {/* Étape 2 : Photos */}
       {step === 2 && (
         <View style={{ gap: 14 }}>
           <Pressable style={styles.uploadBox} onPress={pickImages} disabled={uploading}>
@@ -323,33 +466,80 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
             </View>
           )}
 
+        </View>
+      )}
+
+      {/* Étape 3 : Documents (point 13) */}
+      {step === 3 && (
+        <View style={{ gap: 14 }}>
+          <PropertyDocuments
+            ownerUid={user.uid}
+            propertyId={docPropertyId}
+            docs={docs}
+            onChange={changeDocs}
+            loading={docsLoading}
+            error={docsError}
+          />
           <View style={styles.summary}>
             <Text style={styles.summaryText}>
               Récap : <Text style={styles.summaryStrong}>{form.title || "Sans titre"}</Text> ·{" "}
-              {form.price ? formatPrice(form.price) : "prix non défini"} / nuit · {confortIds.length} équipement(s) · {photos.length} photo(s)
+              {form.price ? formatPrice(form.price) : "prix non défini"} / nuit · {confortIds.length} équipement(s) · {photos.length} photo(s) · {Object.keys(docs).length} document(s)
             </Text>
           </View>
+          {canSubmit ? (
+            <Text style={styles.hint}>
+              « Soumettre pour validation » transmet l'annonce à l'équipe Kapo, qui vérifie le logement et les documents avant de la publier. Vous serez prévenu dès sa mise en ligne.
+            </Text>
+          ) : null}
         </View>
       )}
 
       {/* Navigation */}
       <View style={styles.nav}>
-        <Pressable style={[styles.navBtn, (step === 0 || saving) && { opacity: 0.4 }]} onPress={prev} disabled={step === 0 || saving}>
+        <Pressable style={[styles.navBtn, (step === 0 || busy) && { opacity: 0.4 }]} onPress={prev} disabled={step === 0 || busy}>
           <Feather name="arrow-left" size={16} color={colors.navy} />
           <Text style={styles.navBtnText}>Précédent</Text>
         </Pressable>
 
-        {step < STEPS.length - 1 ? (
-          <Pressable style={styles.nextBtn} onPress={next}>
+        {!isLast ? (
+          <Pressable style={[styles.nextBtn, busy && { opacity: 0.5 }]} onPress={next} disabled={busy}>
             <Text style={styles.nextBtnText}>Suivant</Text>
             <Feather name="arrow-right" size={16} color={colors.white} />
           </Pressable>
-        ) : (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button title="Brouillon" variant="outline" onPress={() => submit(false)} loading={saving} style={{ paddingHorizontal: 14 }} />
-            <Button title={isEdit ? "Mettre à jour" : "Publier"} variant="host" onPress={() => submit(true)} loading={saving} style={{ paddingHorizontal: 14 }} />
-          </View>
-        )}
+        ) : null}
+      </View>
+
+      {/* Actions d'enregistrement, mêmes règles que le formulaire du site. */}
+      <View style={styles.actions}>
+        {/* Annonce validée (ou déjà en ligne) : hors ligne / en ligne sans nouvelle analyse. */}
+        {managed && isLast && wasPublished ? (
+          <Button title="Mettre hors ligne" variant="outline" onPress={() => submit("offline")}
+            loading={saving === "offline"} disabled={busy} />
+        ) : null}
+        {managed && isLast && !wasPublished ? (
+          <Button title={saving === "online" ? "Mise en ligne…" : "Enregistrer et remettre en ligne"} variant="host"
+            onPress={() => submit("online")} loading={saving === "online"} disabled={busy} />
+        ) : null}
+        {/* « Enregistrer » sans changer l'état : à chaque étape en édition (HOT-05),
+            et seule action pour une annonce en analyse ou masquée. */}
+        {isEdit && (!isLast || !canSubmit) ? (
+          <Button title={saving === "keep" ? "Enregistrement…" : "Enregistrer"}
+            variant={isLast && !(managed && !wasPublished) ? "host" : "outline"}
+            onPress={() => submit("keep")} loading={saving === "keep"} disabled={busy} />
+        ) : null}
+        {/* Nouvelle annonce : le brouillon s'enregistre à toute étape. */}
+        {!isEdit ? (
+          <Button title="Enregistrer le brouillon" variant="outline" onPress={() => submit("draft")}
+            loading={saving === "draft"} disabled={busy} />
+        ) : null}
+        {isEdit && canSubmit && isLast ? (
+          <Button title="Enregistrer le brouillon" variant="outline" onPress={() => submit("keep")}
+            loading={saving === "keep"} disabled={busy} />
+        ) : null}
+        {canSubmit && isLast ? (
+          <Button title={saving === "submit" ? "Envoi…" : "Soumettre pour validation"} variant="host"
+            onPress={() => submit("submit")} loading={saving === "submit"} disabled={busy || docsLoading} />
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -369,7 +559,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
   muted: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   stepper: { flexDirection: "row", alignItems: "center", marginBottom: 18 },
-  stepItem: { flexDirection: "row", alignItems: "center", flex: 1 },
+  stepItem: { flexDirection: "row", alignItems: "center", flexGrow: 1, flexShrink: 1 },
   stepDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#e5e7eb", alignItems: "center", justifyContent: "center" },
   stepDotActive: { backgroundColor: colors.secondary },
   stepNum: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.muted },
@@ -421,6 +611,9 @@ const styles = StyleSheet.create({
   summaryText: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, lineHeight: 18 },
   summaryStrong: { fontFamily: fonts.bodySemiBold, color: colors.ink },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22 },
+  actions: { gap: 10, marginTop: 14 },
+  stateRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  notice: { marginBottom: 12 },
   navBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 8 },
   navBtnText: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.navy },
   nextBtn: {

@@ -2,60 +2,98 @@
 // Firestore : create si connecté, update/delete si agentId == uid).
 
 import {
-  collection, addDoc, updateDoc, deleteDoc, doc, getDoc, getDocs,
+  collection, addDoc, setDoc, updateDoc, deleteDoc, doc, getDoc, getDocs,
   query, where, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { COLLECTIONS, PROPERTY_STATUS } from "@/lib/constants";
 import { slugify } from "@/lib/utils";
+import { revalidateCatalog } from "@/lib/api";
 
 function assertDb() {
   if (!db) throw new Error("Firebase n'est pas configuré (voir CLAUDE.md).");
 }
 
-// Crée une annonce. `published` détermine la mise en ligne immédiate.
-export async function createProperty(uid, data, { published = false } = {}) {
+// Identifiant d'une annonce pas encore enregistrée : le formulaire le génère
+// à l'ouverture pour y rattacher les justificatifs envoyés avant le premier
+// enregistrement (hostDocuments.propertyId).
+// Sans base (rendu serveur, démo) : null, createProperty génère alors l'id.
+export function newPropertyId() {
+  return db ? doc(collection(db, COLLECTIONS.PROPERTIES)).id : null;
+}
+
+// Crée une annonce, jamais en ligne d'emblée (recette 02/12/2026, point 14) :
+// brouillon (« En cours ») ou, avec `submit`, soumise à l'analyse de l'équipe
+// Kapo (« En attente »). `id` : identifiant réservé par newPropertyId().
+export async function createProperty(uid, data, { submit = false, id } = {}) {
   assertDb();
-  const ref = await addDoc(collection(db, COLLECTIONS.PROPERTIES), {
+  const ref = id ? doc(db, COLLECTIONS.PROPERTIES, id) : doc(collection(db, COLLECTIONS.PROPERTIES));
+  await setDoc(ref, {
     ...normalize(data),
     agentId: uid,
     slug: slugify(data.title || ""),
-    status: published ? PROPERTY_STATUS.VALIDATED : PROPERTY_STATUS.PENDING,
+    status: submit ? PROPERTY_STATUS.REVIEW : PROPERTY_STATUS.PENDING,
+    ...(submit ? { submittedAt: serverTimestamp() } : {}),
     isComplete: true,
-    isPublished: published,
+    isPublished: false,
     rating: 0,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   // Le créateur d'une annonce devient hôte
   await markUserAsHost(uid);
-  // Visibilité immédiate dans le catalogue public (sinon ISR ~60 s)
   return ref.id;
 }
 
-export async function updateProperty(id, data, { published } = {}) {
+// Met à jour une annonce. `transition` change son état en plus des champs :
+//   undefined : statut et mise en ligne conservés (édition simple) ;
+//   "draft"   : brouillon, hors catalogue (annonce pas encore validée) ;
+//   "submit"  : soumise à l'analyse de Kapo, hors catalogue ;
+//   "offline" / "online" : annonce validée retirée ou remise en ligne par
+//               l'hôte, sans nouvelle analyse (refusé par les règles sinon).
+export async function updateProperty(id, data, { transition } = {}) {
   assertDb();
-  const patch = { ...normalize(data), slug: slugify(data.title || ""), updatedAt: serverTimestamp() };
-  if (typeof published === "boolean") {
-    patch.isPublished = published;
-    patch.status = published ? PROPERTY_STATUS.VALIDATED : PROPERTY_STATUS.PENDING;
-  }
-  await updateDoc(doc(db, COLLECTIONS.PROPERTIES, id), patch).catch(moderationError(published));
+  const patch = {
+    ...normalize(data),
+    ...transitionPatch(transition),
+    slug: slugify(data.title || ""),
+    updatedAt: serverTimestamp(),
+  };
+  await updateDoc(doc(db, COLLECTIONS.PROPERTIES, id), patch).catch(moderationError(transition === "online"));
+  revalidateCatalog(id);
 }
 
+function transitionPatch(transition) {
+  switch (transition) {
+    case "draft":
+      return { isPublished: false, status: PROPERTY_STATUS.PENDING };
+    case "submit":
+      return { isPublished: false, status: PROPERTY_STATUS.REVIEW, submittedAt: serverTimestamp() };
+    case "offline":
+      return { isPublished: false };
+    case "online":
+      return { isPublished: true };
+    default:
+      return {};
+  }
+}
+
+// Mise hors ligne / remise en ligne d'une annonce validée par l'hôte : le
+// statut « Validé » est conservé, aucune nouvelle analyse n'est demandée.
 export async function setPublished(id, published) {
   assertDb();
   await updateDoc(doc(db, COLLECTIONS.PROPERTIES, id), {
     isPublished: published,
-    status: published ? PROPERTY_STATUS.VALIDATED : PROPERTY_STATUS.PENDING,
     updatedAt: serverTimestamp(),
   }).catch(moderationError(published));
+  revalidateCatalog(id);
 }
 
 // Une annonce masquée par la modération ne peut pas être republiée par l'hôte
-// (firestore.rules du site, SEC-03) : message lisible au lieu du refus brut.
+// (firestore.rules, SEC-03), et seule une annonce validée par Kapo peut être
+// mise en ligne par l'hôte : message lisible au lieu du refus brut.
 export const MODERATION_MESSAGE =
-  "Cette annonce a été masquée par l'équipe Kapo. Contactez le support pour la remettre en ligne.";
+  "Cette annonce ne peut pas être mise en ligne : elle a été masquée par l'équipe Kapo ou n'a pas encore été validée. Contactez le support si besoin.";
 function moderationError(published) {
   return (e) => {
     if (published === true && e?.code === "permission-denied") throw new Error(MODERATION_MESSAGE);
@@ -66,6 +104,7 @@ function moderationError(published) {
 export async function deleteProperty(id) {
   assertDb();
   await deleteDoc(doc(db, COLLECTIONS.PROPERTIES, id));
+  revalidateCatalog(id);
 }
 
 export async function getProperty(id) {
@@ -74,13 +113,17 @@ export async function getProperty(id) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-// Duplique une annonce : crée un brouillon (non publié) reprenant ses champs.
+// Duplique une annonce : crée un brouillon (non publié, à soumettre à son
+// tour) reprenant ses champs, sans l'état de modération ni de validation.
 export async function duplicateProperty(uid, propertyId) {
   assertDb();
   const src = await getProperty(propertyId);
   if (!src) throw new Error("Annonce introuvable.");
   // On retire les champs propres à l'original
-  const { id, slug, createdAt, updatedAt, rating, ratingCount, isPublished, status, agentId, photoPaths, ...rest } = src;
+  const {
+    id, slug, createdAt, updatedAt, rating, ratingCount, isPublished, status, agentId, photoPaths,
+    hiddenAt, hiddenReason, reviewNote, reviewedAt, submittedAt, ...rest
+  } = src;
   const title = `${src.title || "Annonce"} (copie)`;
   const ref = await addDoc(collection(db, COLLECTIONS.PROPERTIES), {
     ...normalize(rest),
@@ -125,5 +168,10 @@ function normalize(data) {
   const numbers = ["price", "surface", "rooms", "bedrooms", "bathrooms", "beds", "travelers", "reduction", "nbreNuitsLimite"];
   const out = { ...data };
   for (const k of numbers) if (out[k] != null) out[k] = Number(out[k]) || 0;
+  // Coordonnées : nombre valide ou null (jamais NaN/chaîne).
+  for (const k of ["lat", "lng"]) {
+    if (out[k] === "" || out[k] == null || Number.isNaN(Number(out[k]))) out[k] = null;
+    else out[k] = Number(out[k]);
+  }
   return out;
 }

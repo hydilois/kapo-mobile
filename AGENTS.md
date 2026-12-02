@@ -27,7 +27,9 @@ Alias d'import : `@/*` → `src/*` (`jsconfig.json`).
 
 - `src/lib/constants.js`, `src/lib/data/*`, `src/lib/authErrors.js` : **copies
   quasi verbatim** du web (collections, statuts, lectures Firestore par uid).
-  En cas d'évolution côté web, recopier/synchroniser.
+  En cas d'évolution côté web, recopier/synchroniser. `src/lib/contact.js` ne
+  reprend que `HOST_DOCUMENTS` ; `src/lib/data/hostDocuments.js` est adapté
+  (fichier choisi en URI, envoi en Blob comme les photos).
 - `src/lib/utils.js` : copie sans `cn()`. **`computePricing` doit rester
   identique au web/serveur** (source unique du calcul de prix).
 - `src/lib/firebase/client.js` : adapté — `initializeAuth` + persistance

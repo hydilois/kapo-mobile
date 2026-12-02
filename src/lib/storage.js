@@ -11,15 +11,20 @@ const MAX_SIZE = 5 * 1024 * 1024; // 5 Mo
 // Sous Hermes/RN, `fetch(uri).blob()` produit un blob que le SDK Firebase ne
 // sait pas réuploader (« Creating blobs from 'ArrayBuffer'… not supported »).
 // XMLHttpRequest renvoie un blob natif RN compatible avec uploadBytes.
-async function uriToBlob(uri) {
-  const blob = await new Promise((resolve, reject) => {
+// Exportée pour les justificatifs de l'hôte (src/lib/data/hostDocuments.js).
+export function readUriAsBlob(uri, failMessage = "Lecture du fichier impossible.") {
+  return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.onload = () => resolve(xhr.response);
-    xhr.onerror = () => reject(new Error("Lecture de l'image impossible."));
+    xhr.onerror = () => reject(new Error(failMessage));
     xhr.responseType = "blob";
     xhr.open("GET", uri, true);
     xhr.send(null);
   });
+}
+
+async function uriToBlob(uri) {
+  const blob = await readUriAsBlob(uri, "Lecture de l'image impossible.");
   if (blob.size > MAX_SIZE) throw new Error("Image trop volumineuse (max 5 Mo).");
   return blob;
 }

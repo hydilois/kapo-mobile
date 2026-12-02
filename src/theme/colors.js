@@ -18,3 +18,13 @@ export const colors = {
   danger: "#dc2626",
   success: "#16a34a",
 };
+
+// Tons des pastilles et bandeaux d'état (SYS-04 du site) : nuance 700 sur 50,
+// conformes AA en petit texte. Source unique pour <Badge> et <Notice>.
+export const tones = {
+  neutral: { bg: "#F3F4F6", fg: "#222222", border: "#E5E7EB" },
+  info: { bg: "#EFF6FF", fg: "#1D4ED8", border: "#BFDBFE" },
+  success: { bg: "#F0FDF4", fg: "#15803D", border: "#BBF7D0" },
+  warning: { bg: "#FFFBEB", fg: "#B45309", border: "#FDE68A" },
+  danger: { bg: "#FEF2F2", fg: "#B91C1C", border: "#FECACA" },
+};
