@@ -33,7 +33,9 @@ export async function createProperty(uid, data, { submit = false, id } = {}) {
     agentId: uid,
     slug: slugify(data.title || ""),
     status: submit ? PROPERTY_STATUS.REVIEW : PROPERTY_STATUS.PENDING,
-    ...(submit ? { submittedAt: serverTimestamp() } : {}),
+    // Soumission : la case « J'accepte les CGU et la politique d'annulation »
+    // est cochée (formulaire), d'où termsAcceptedAt.
+    ...(submit ? { submittedAt: serverTimestamp(), termsAcceptedAt: serverTimestamp() } : {}),
     isComplete: true,
     isPublished: false,
     rating: 0,
@@ -68,7 +70,10 @@ function transitionPatch(transition) {
     case "draft":
       return { isPublished: false, status: PROPERTY_STATUS.PENDING };
     case "submit":
-      return { isPublished: false, status: PROPERTY_STATUS.REVIEW, submittedAt: serverTimestamp() };
+      return {
+        isPublished: false, status: PROPERTY_STATUS.REVIEW,
+        submittedAt: serverTimestamp(), termsAcceptedAt: serverTimestamp(),
+      };
     case "offline":
       return { isPublished: false };
     case "online":
@@ -122,7 +127,7 @@ export async function duplicateProperty(uid, propertyId) {
   // On retire les champs propres à l'original
   const {
     id, slug, createdAt, updatedAt, rating, ratingCount, isPublished, status, agentId, photoPaths,
-    hiddenAt, hiddenReason, reviewNote, reviewedAt, submittedAt, ...rest
+    hiddenAt, hiddenReason, reviewNote, reviewedAt, submittedAt, termsAcceptedAt, ...rest
   } = src;
   const title = `${src.title || "Annonce"} (copie)`;
   const ref = await addDoc(collection(db, COLLECTIONS.PROPERTIES), {

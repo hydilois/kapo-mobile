@@ -15,6 +15,14 @@ import { colors, fonts, radius } from "@/theme";
 // demandées par Kapo pour vérifier l'authenticité du logement. `docs` :
 // { [type]: métadonnée } (pièce d'identité de l'hôte comprise, reprise d'une
 // annonce à l'autre) ; `onChange` reçoit la nouvelle table.
+// Sections de l'étape : pièces demandées à tous, pièces selon le statut, puis
+// pièces de l'ancienne liste déjà fournies.
+const GROUPS = [
+  { key: "all", title: "Pièces demandées à tous les hôtes" },
+  { key: "status", title: "Selon votre statut" },
+  { key: "legacy", title: "Autres documents déjà fournis" },
+];
+
 export default function PropertyDocuments({ ownerUid, propertyId, docs, onChange, loading = false, error }) {
   const [busyType, setBusyType] = useState(null);
   const [rowErrors, setRowErrors] = useState({});
@@ -77,7 +85,7 @@ export default function PropertyDocuments({ ownerUid, propertyId, docs, onChange
     Alert.alert(
       "Supprimer ce document ?",
       def.scope === "host"
-        ? "La pièce d'identité est commune à toutes vos annonces : elle devra être fournie de nouveau pour soumettre une annonce."
+        ? "Ce document est commun à toutes vos annonces. S'il est obligatoire, il devra être fourni de nouveau pour soumettre une annonce."
         : "Le fichier sera supprimé. Un document obligatoire devra être fourni de nouveau pour soumettre l'annonce.",
       [
         { text: "Annuler", style: "cancel" },
@@ -118,63 +126,73 @@ export default function PropertyDocuments({ ownerUid, propertyId, docs, onChange
       <View style={styles.privacy}>
         <Feather name="lock" size={14} color={colors.secondaryStrong} style={{ marginTop: 2 }} />
         <Text style={styles.privacyText}>
-          Copies scannées (PDF, JPG ou PNG, 10 Mo maximum) qui permettent à l'équipe Kapo de vérifier
+          Copies scannées ou photos (PDF, JPG ou PNG, 10 Mo maximum) qui permettent à l'équipe Kapo de vérifier
           l'authenticité du logement avant sa mise en ligne. Ces documents ne sont visibles que par
           l'équipe Kapo, jamais par les voyageurs.
         </Text>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <View style={styles.list}>
-        {HOST_DOCUMENTS.map((def, i) => {
-          const d = docs[def.key];
-          const busy = busyType === def.key;
-          return (
-            <View key={def.key} style={[styles.row, i > 0 && styles.rowBorder]}>
-              <Text style={styles.label}>{def.label}</Text>
-              {d ? (
-                <Badge tone="success" icon>Fourni</Badge>
-              ) : def.required ? (
-                <Badge tone="warning" icon>À fournir</Badge>
-              ) : (
-                <Badge tone="neutral">Facultatif</Badge>
-              )}
-              {d ? (
-                <View style={styles.fileRow}>
-                  <Feather name="file-text" size={12} color={colors.muted} />
-                  <Text style={styles.small} numberOfLines={1}>{d.fileName || "Document"}</Text>
-                </View>
-              ) : null}
-              {def.scope === "host" ? (
-                <Text style={styles.small}>Demandée une seule fois : elle vaut pour toutes vos annonces.</Text>
-              ) : null}
-              {busy ? (
-                <View style={styles.fileRow}>
-                  <ActivityIndicator size="small" color={colors.secondary} />
-                  <Text style={styles.small}>Envoi en cours…</Text>
-                </View>
-              ) : null}
-              {rowErrors[def.key] ? <Text style={styles.rowError}>{rowErrors[def.key]}</Text> : null}
+      {GROUPS.map((g) => {
+        const defs = HOST_DOCUMENTS.filter((def) => (def.legacy ? g.key === "legacy" && docs[def.key] : def.group === g.key));
+        if (!defs.length) return null;
+        return (
+          <View key={g.key} style={styles.group}>
+            <Text style={styles.groupTitle}>{g.title}</Text>
+            <View style={styles.list}>
+              {defs.map((def, i) => {
+                const d = docs[def.key];
+                const busy = busyType === def.key;
+                return (
+                  <View key={def.key} style={[styles.row, i > 0 && styles.rowBorder]}>
+                    <Text style={styles.label}>{def.label}</Text>
+                    {d ? (
+                      <Badge tone="success" icon>Fourni</Badge>
+                    ) : def.required ? (
+                      <Badge tone="warning" icon>À fournir</Badge>
+                    ) : (
+                      <Badge tone="neutral">Facultatif</Badge>
+                    )}
+                    {d ? (
+                      <View style={styles.fileRow}>
+                        <Feather name="file-text" size={12} color={colors.muted} />
+                        <Text style={styles.small} numberOfLines={1}>{d.fileName || "Document"}</Text>
+                      </View>
+                    ) : null}
+                    {def.why ? <Text style={styles.small}>{def.why}</Text> : null}
+                    {def.scope === "host" ? (
+                      <Text style={styles.small}>Demandé une seule fois : vaut pour toutes vos annonces.</Text>
+                    ) : null}
+                    {busy ? (
+                      <View style={styles.fileRow}>
+                        <ActivityIndicator size="small" color={colors.secondary} />
+                        <Text style={styles.small}>Envoi en cours…</Text>
+                      </View>
+                    ) : null}
+                    {rowErrors[def.key] ? <Text style={styles.rowError}>{rowErrors[def.key]}</Text> : null}
 
-              <View style={styles.actions}>
-                {d ? (
-                  <RowButton icon="external-link" label="Ouvrir" onPress={() => open(def)} />
-                ) : null}
-                <RowButton
-                  icon="upload-cloud"
-                  label={d ? "Remplacer" : "Téléverser"}
-                  strong={!d}
-                  disabled={Boolean(busyType) || loading}
-                  onPress={() => choose(def)}
-                />
-                {d ? (
-                  <RowButton icon="trash-2" label="Supprimer" danger disabled={Boolean(busyType)} onPress={() => remove(def)} />
-                ) : null}
-              </View>
+                    <View style={styles.actions}>
+                      {d ? (
+                        <RowButton icon="external-link" label="Ouvrir" onPress={() => open(def)} />
+                      ) : null}
+                      <RowButton
+                        icon="upload-cloud"
+                        label={d ? "Remplacer" : "Téléverser"}
+                        strong={!d}
+                        disabled={Boolean(busyType) || loading}
+                        onPress={() => choose(def)}
+                      />
+                      {d ? (
+                        <RowButton icon="trash-2" label="Supprimer" danger disabled={Boolean(busyType)} onPress={() => remove(def)} />
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-          );
-        })}
-      </View>
+          </View>
+        );
+      })}
       {loading ? (
         <View style={[styles.fileRow, { marginTop: 8 }]}>
           <ActivityIndicator size="small" color={colors.secondary} />
@@ -201,6 +219,8 @@ function RowButton({ icon, label, onPress, strong, danger, disabled }) {
 }
 
 const styles = StyleSheet.create({
+  group: { marginBottom: 14 },
+  groupTitle: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, marginBottom: 8 },
   title: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.navy, marginBottom: 6 },
   privacy: { flexDirection: "row", gap: 8, marginBottom: 12 },
   privacyText: { flex: 1, fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, lineHeight: 18 },

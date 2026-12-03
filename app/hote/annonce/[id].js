@@ -19,6 +19,9 @@ import { TextField } from "@/components/ui/TextField";
 import Button from "@/components/ui/Button";
 import BlockedDatesCalendar from "@/components/host/BlockedDatesCalendar";
 import PropertyDocuments from "@/components/host/PropertyDocuments";
+import { CANCELLATION } from "@/lib/contact";
+import { API_BASE_URL } from "@/lib/config";
+import * as WebBrowser from "expo-web-browser";
 import Badge, { Notice } from "@/components/ui/Badge";
 import { colors, fonts, radius } from "@/theme";
 
@@ -121,6 +124,9 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
   const [docs, setDocs] = useState({});
   const [docsLoading, setDocsLoading] = useState(true);
   const [docsError, setDocsError] = useState("");
+  // Acceptation des CGU et de la politique d'annulation, exigée à chaque
+  // soumission (point 6.4 du 03/12/2026) ; datée sur l'annonce (termsAcceptedAt).
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Documents déjà fournis : ceux de l'annonce et la pièce d'identité de
   // l'hôte, reprise d'une annonce à l'autre.
@@ -213,8 +219,11 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
       if (missing.length) {
         return {
           step: 3,
-          message: `Pour soumettre l'annonce, fournissez : ${missing.map((d) => d.label.replace(/^(Une|Le|La|Les) /, (m) => m.toLowerCase())).join(", ")}.`,
+          message: `Pour soumettre l'annonce, fournissez : ${missing.map((d) => d.label.replace(/^(Une|Un|Le|La|Les) /, (m) => m.toLowerCase())).join(", ")}.`,
         };
+      }
+      if (!termsAccepted) {
+        return { step: 3, message: "Acceptez les conditions générales et la politique d'annulation pour soumettre l'annonce." };
       }
     }
     return null;
@@ -487,6 +496,23 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
             </Text>
           </View>
           {canSubmit ? (
+            <Pressable
+              style={styles.terms}
+              onPress={() => setTermsAccepted((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: termsAccepted }}
+            >
+              <Feather name={termsAccepted ? "check-square" : "square"} size={20} color={termsAccepted ? colors.secondary : colors.muted} />
+              <Text style={styles.termsText}>
+                J'accepte les{" "}
+                <Text style={styles.termsLink} onPress={() => WebBrowser.openBrowserAsync(`${API_BASE_URL}/conditions-generales`)}>conditions générales</Text>
+                {" "}et la{" "}
+                <Text style={styles.termsLink} onPress={() => WebBrowser.openBrowserAsync(`${API_BASE_URL}/conditions-generales#annulations`)}>politique d'annulation</Text>
+                {" "}de Kapo, dont le remboursement intégral du voyageur qui annule dans les délais ({CANCELLATION.villaHours} h avant l'arrivée pour une villa, {CANCELLATION.defaultHours} h pour les autres logements).
+              </Text>
+            </Pressable>
+          ) : null}
+          {canSubmit ? (
             <Text style={styles.hint}>
               « Soumettre pour validation » transmet l'annonce à l'équipe Kapo, qui vérifie le logement et les documents avant de la publier. Vous serez prévenu dès sa mise en ligne.
             </Text>
@@ -555,6 +581,9 @@ function NumField({ label, value, onChange }) {
 }
 
 const styles = StyleSheet.create({
+  terms: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  termsText: { flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.ink },
+  termsLink: { fontFamily: fonts.bodyMedium, color: colors.primaryStrong, textDecorationLine: "underline" },
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
   muted: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
