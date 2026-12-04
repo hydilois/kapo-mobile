@@ -8,8 +8,11 @@
     "scheme": "kapo",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.kapo.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.kapo.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.kapo.app",
@@ -17,7 +20,12 @@
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,6 +48,14 @@
         "expo-notifications",
         {
           "color": "#F26178"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kapo accède à vos photos pour ajouter celles de vos logements, votre photo de profil et vos justificatifs d'hôte.",
+          "cameraPermission": "Kapo utilise l'appareil photo pour photographier vos logements et vos justificatifs d'hôte.",
+          "microphonePermission": false
         }
       ]
     ],

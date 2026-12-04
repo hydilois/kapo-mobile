@@ -55,3 +55,15 @@ export async function changePassword(currentPassword, newPassword) {
   }
   await updatePassword(user, newPassword);
 }
+
+// Confirme l'identité par le mot de passe (avant une suppression de compte).
+export async function reauthenticate(password) {
+  if (!auth?.currentUser) throw new Error("Vous devez être connecté.");
+  const { EmailAuthProvider, reauthenticateWithCredential } = await import("firebase/auth");
+  const user = auth.currentUser;
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  } catch {
+    throw new Error("Mot de passe incorrect.");
+  }
+}

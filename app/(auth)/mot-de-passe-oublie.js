@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Text, ScrollView, StyleSheet } from "react-native";
 import { Stack } from "expo-router";
-import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
-import { authErrorMessage } from "@/lib/authErrors";
+import { API_BASE_URL } from "@/lib/config";
 import { TextField } from "@/components/ui/TextField";
 import Button from "@/components/ui/Button";
 import { colors, fonts, radius } from "@/theme";
@@ -21,13 +19,19 @@ export default function ForgotPasswordScreen() {
     }
     setError("");
     setLoading(true);
+    // Envoi par l'API du site : e-mail Kapo (Resend) et page Kapo pour choisir
+    // le nouveau mot de passe, au lieu de l'e-mail anglais de Firebase.
     try {
-      await sendPasswordResetEmail(auth, email.trim());
+      const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Impossible d'envoyer l'e-mail. Réessayez dans un instant.");
       setSent(true);
     } catch (err) {
-      // Message neutre pour ne pas révéler l'existence d'un compte
-      if (err?.code === "auth/user-not-found") setSent(true);
-      else setError(authErrorMessage(err));
+      setError(err?.message || "Impossible d'envoyer l'e-mail. Vérifiez votre connexion.");
     } finally {
       setLoading(false);
     }

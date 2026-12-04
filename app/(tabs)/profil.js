@@ -182,11 +182,16 @@ function ProfileContent() {
       </View>
 
       <Button title="Se déconnecter" variant="outline" onPress={logout} />
+      <Pressable onPress={() => router.push("/compte/supprimer")} accessibilityRole="button" style={styles.deleteLink}>
+        <Text style={styles.deleteText}>Supprimer mon compte</Text>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  deleteLink: { alignSelf: "center", paddingVertical: 10 },
+  deleteText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.danger, textDecorationLine: "underline" },
   saverRow: {
     flexDirection: "row",
     alignItems: "center",

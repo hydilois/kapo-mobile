@@ -217,3 +217,23 @@ export async function getHostDocumentLink(documentId) {
   });
   return handle(res); // { url }
 }
+
+// --- Suppression de son compte (App Store 5.1.1 v, Google Play) ---
+// Ce qui empêche encore la suppression : { blockers: [...] }.
+export async function accountDeletionStatusApi() {
+  const res = await fetch(url("/api/account/delete"), { headers: await authHeaders() });
+  return handle(res);
+}
+
+// À appeler juste après reauthenticate() : le serveur exige un jeton émis
+// après une saisie récente du mot de passe (auth_time).
+export async function deleteAccountApi() {
+  const user = auth?.currentUser;
+  if (!user) throw new Error("Vous devez être connecté.");
+  const token = await user.getIdToken(true);
+  const res = await fetch(url("/api/account/delete"), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  });
+  return handle(res);
+}
