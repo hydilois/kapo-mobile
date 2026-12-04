@@ -87,7 +87,7 @@ export default function HostPayouts() {
       )}
 
       <Text style={styles.note}>
-        Vos versements sont libérés 24 h après l'arrivée du voyageur, sur votre moyen de réception
+        Vos versements sont libérés 24 h après l'arrivée du locataire, sur votre moyen de réception
         par défaut. Montants nets (commission Kapo déduite).
       </Text>
 
@@ -145,7 +145,7 @@ export default function HostPayouts() {
         <Text style={styles.empty}>Chargement…</Text>
       ) : payouts.length === 0 ? (
         <Text style={styles.empty}>
-          Aucun versement pour le moment. Ils apparaîtront dès qu'un voyageur aura payé.
+          Aucun versement pour le moment. Ils apparaîtront dès qu'un locataire aura payé.
         </Text>
       ) : (
         <View style={{ gap: 10 }}>

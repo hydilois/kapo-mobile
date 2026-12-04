@@ -43,7 +43,7 @@ function MessagesContent() {
       }
       renderItem={({ item }) => {
         const isHost = user.uid === item.hostId;
-        const otherName = isHost ? item.voyageurName || "Voyageur" : item.hostName || "L'hôte";
+        const otherName = isHost ? item.voyageurName || "Locataire" : item.hostName || "L'hôte";
         const unread = item.unread?.[user.uid] || 0;
         return (
           <Pressable

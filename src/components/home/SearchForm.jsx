@@ -7,7 +7,7 @@ import { colors, fonts, radius } from "@/theme";
 
 const TRAVELER_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
   value: String(i + 1),
-  label: `${i + 1} voyageur${i ? "s" : ""}${i === 9 ? " ou plus" : ""}`,
+  label: `${i + 1} personne${i ? "s" : ""}${i === 9 ? " ou plus" : ""}`,
 }));
 
 // Formulaire de recherche (ville / type / voyageurs) — transposition du
@@ -42,7 +42,7 @@ export default function SearchForm({ towns = [], categories = [], initial = {} }
         options={categories.map((c) => ({ value: c.id, label: c.name }))}
       />
       <SelectField
-        placeholder="Voyageurs"
+        placeholder="Personnes"
         icon="users"
         value={travelers}
         onChange={setTravelers}

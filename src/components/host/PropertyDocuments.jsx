@@ -128,7 +128,7 @@ export default function PropertyDocuments({ ownerUid, propertyId, docs, onChange
         <Text style={styles.privacyText}>
           Copies scannées ou photos (PDF, JPG ou PNG, 10 Mo maximum) qui permettent à l'équipe Kapo de vérifier
           l'authenticité du logement avant sa mise en ligne. Ces documents ne sont visibles que par
-          l'équipe Kapo, jamais par les voyageurs.
+          l'équipe Kapo, jamais par les locataires.
         </Text>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}

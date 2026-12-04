@@ -116,7 +116,7 @@ export default function PropertyDetailScreen() {
 
         {/* Faits clés */}
         <View style={styles.facts}>
-          <Fact icon="users" label={`${property.travelers || 1} voyageur${(property.travelers || 1) > 1 ? "s" : ""}`} />
+          <Fact icon="users" label={`${property.travelers || 1} personne${(property.travelers || 1) > 1 ? "s" : ""}`} />
           <Fact icon="grid" label={`${property.rooms || 1} pièce${(property.rooms || 1) > 1 ? "s" : ""}`} />
           {property.beds ? <Fact icon="moon" label={`${property.beds} lit${property.beds > 1 ? "s" : ""}`} /> : null}
           {property.bathrooms ? <Fact icon="droplet" label={`${property.bathrooms} sdb`} /> : null}

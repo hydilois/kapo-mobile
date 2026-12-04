@@ -399,7 +399,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
             <NumField label="Surface (m²)" value={form.surface} onChange={(v) => set("surface", v)} />
           </View>
           <View style={styles.row}>
-            <NumField label="Voyageurs" value={form.travelers} onChange={(v) => set("travelers", v)} />
+            <NumField label="Personnes" value={form.travelers} onChange={(v) => set("travelers", v)} />
             <NumField label="Pièces" value={form.rooms} onChange={(v) => set("rooms", v)} />
           </View>
           <View style={styles.row}>
@@ -508,7 +508,7 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
                 <Text style={styles.termsLink} onPress={() => WebBrowser.openBrowserAsync(`${API_BASE_URL}/conditions-generales`)}>conditions générales</Text>
                 {" "}et la{" "}
                 <Text style={styles.termsLink} onPress={() => WebBrowser.openBrowserAsync(`${API_BASE_URL}/conditions-generales#annulations`)}>politique d'annulation</Text>
-                {" "}de Kapo, dont le remboursement intégral du voyageur qui annule dans les délais ({CANCELLATION.villaHours} h avant l'arrivée pour une villa, {CANCELLATION.defaultHours} h pour les autres logements).
+                {" "}de Kapo, dont le remboursement intégral du locataire qui annule dans les délais ({CANCELLATION.villaHours} h avant l'arrivée pour une villa, {CANCELLATION.defaultHours} h pour les autres logements).
               </Text>
             </Pressable>
           ) : null}

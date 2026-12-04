@@ -53,7 +53,7 @@ export default function PropertyCard({ property, width }) {
 
         <Text style={styles.muted}>
           {property.rooms || 1} pièce{(property.rooms || 1) > 1 ? "s" : ""} ·{" "}
-          {property.travelers || 1} voyageur{(property.travelers || 1) > 1 ? "s" : ""}
+          {property.travelers || 1} personne{(property.travelers || 1) > 1 ? "s" : ""}
         </Text>
 
         <Text style={styles.price}>

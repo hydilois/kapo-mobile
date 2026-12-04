@@ -17,7 +17,7 @@ function VoyageurButton() {
       hitSlop={8}
     >
       <Feather name="user" size={14} color={colors.secondary} />
-      <Text style={styles.switchText}>Voyageur</Text>
+      <Text style={styles.switchText}>Locataire</Text>
     </Pressable>
   );
 }

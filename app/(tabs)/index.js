@@ -145,7 +145,7 @@ export default function HomeScreen() {
       <View style={styles.hostBanner}>
         <Text style={styles.hostTitle}>Vous avez un logement à louer ?</Text>
         <Text style={styles.hostText}>
-          Publiez votre annonce sur Kapo et recevez des réservations de voyageurs partout au Cameroun.
+          Publiez votre annonce sur Kapo et recevez des réservations de locataires partout au Cameroun.
         </Text>
         <Pressable
           style={styles.hostBtn}

@@ -119,7 +119,7 @@ export default function HostReservations() {
               <View style={styles.guestRow}>
                 <Feather name="user" size={12} color={colors.muted} />
                 <Text style={styles.guestName} numberOfLines={1}>
-                  {item.voyageurName || item.voyageurEmail || "Voyageur"}
+                  {item.voyageurName || item.voyageurEmail || "Locataire"}
                 </Text>
                 {item.voyageurVerified ? (
                   <View style={styles.verifBadge}>
@@ -144,7 +144,7 @@ export default function HostReservations() {
                 {formatDate(item.dateArrivee)} → {formatDate(item.dateDepart)} · {item.nbreNuits} nuit(s)
               </Text>
               <View style={styles.amounts}>
-                <Text style={styles.amountLabel}>Total voyageur : <Text style={styles.amountVal}>{formatPrice(item.total)}</Text></Text>
+                <Text style={styles.amountLabel}>Total locataire : <Text style={styles.amountVal}>{formatPrice(item.total)}</Text></Text>
                 <Text style={styles.amountLabel}>Pour vous : <Text style={styles.netVal}>{formatPrice(item.totalAgent != null ? item.totalAgent : item.total)}</Text></Text>
               </View>
 

@@ -48,7 +48,7 @@ function ConversationContent() {
 
   const otherName = conv
     ? user?.uid === conv.hostId
-      ? conv.voyageurName || "Voyageur"
+      ? conv.voyageurName || "Locataire"
       : conv.hostName || "L'hôte"
     : title || "Conversation";
 
