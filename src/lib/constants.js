@@ -23,6 +23,10 @@ export const COLLECTIONS = {
   HOST_DOCUMENTS: "hostDocuments", // justificatifs de l'hôte (métadonnées, fichiers privés dans Storage)
 };
 
+// Nombre maximum de personnes par logement, tous types confondus (retour client
+// du 11/12/2026).
+export const MAX_TRAVELERS = 20;
+
 // Statuts d'un versement à l'hôte (payout).
 // Cycle : À venir (séquestre) → À verser (libéré, prêt à payer) → Versé.
 export const PAYOUT_STATUS = {

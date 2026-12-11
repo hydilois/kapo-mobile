@@ -9,7 +9,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { getCategories, getTowns, getConforts, getRegions, getDepartments } from "@/lib/data/taxonomy";
 import { getProperty, createProperty, updateProperty, newPropertyId } from "@/lib/data/host";
 import { listHostDocuments, documentsForProperty, missingRequiredDocuments } from "@/lib/data/hostDocuments";
-import { PROPERTY_STATUS, LISTING_STATES, listingState } from "@/lib/constants";
+import { MAX_TRAVELERS, PROPERTY_STATUS, LISTING_STATES, listingState } from "@/lib/constants";
 import { uploadPropertyImage, deleteStorageObject } from "@/lib/storage";
 import { useAuth } from "@/context/AuthContext";
 import { useFetch } from "@/hooks/useFetch";
@@ -200,6 +200,9 @@ function Form({ isEdit, propertyId, categories = [], towns = [], conforts = [], 
       const price = Number(form.price);
       if (!Number.isFinite(price) || price < 0) return { step: 0, message: "Le prix doit être un nombre positif." };
       if (publish && price <= 0) return { step: 0, message: "Le prix doit être supérieur à 0 pour publier." };
+      if (Number(form.travelers) > MAX_TRAVELERS) {
+        return { step: 0, message: `Un logement accueille ${MAX_TRAVELERS} personnes au maximum.` };
+      }
       // Une annonce dupliquée garde « (copie) » dans son titre tant que l'hôte ne
       // l'a pas renommée : brouillon possible, publication non (PUB-02).
       if (publish && /\(copie\)\s*$/i.test(form.title)) {

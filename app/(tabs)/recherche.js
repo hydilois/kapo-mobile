@@ -6,9 +6,10 @@ import PropertyCard from "@/components/property/PropertyCard";
 import { searchProperties } from "@/lib/data/properties";
 import { getCategories, getActiveTowns } from "@/lib/data/taxonomy";
 import { useFetch } from "@/hooks/useFetch";
+import { MAX_TRAVELERS } from "@/lib/constants";
 import { colors, fonts } from "@/theme";
 
-const TRAVELER_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
+const TRAVELER_OPTIONS = Array.from({ length: MAX_TRAVELERS }, (_, i) => ({
   value: String(i + 1),
   label: `${i + 1}+`,
 }));
